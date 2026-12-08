@@ -29,6 +29,7 @@ interface PanelState {
   settings: {
     alwaysOnTop: boolean;
     stayAwake: boolean;
+    hidePhoneKeyboard: boolean;
     showSerial: boolean;
     language: 'pt' | 'en';
     theme: 'system' | 'light' | 'dark';
@@ -426,6 +427,11 @@ function buildPanel(): void {
             <span class="switch-track" aria-hidden="true"></span>
           </label>
           <label class="pref-row">
+            <span id="phone-keyboard-label"></span>
+            <input id="hide-phone-keyboard" type="checkbox" data-setting="hidePhoneKeyboard">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="pref-row">
             <span id="top-label"></span>
             <input id="always-top" type="checkbox" data-setting="alwaysOnTop">
             <span class="switch-track" aria-hidden="true"></span>
@@ -653,6 +659,10 @@ function renderPanel(next: unknown): void {
       'Keep the phone screen on over USB',
       'Manter a tela do celular ligada pelo USB',
     ),
+    'phone-keyboard-label': t(
+      "Type only with the PC keyboard (hide the phone's keyboard)",
+      'Digitar só pelo teclado do PC (esconder o teclado do celular)',
+    ),
     'top-label': t('Keep mirror windows on top', 'Janelas de espelho sempre no topo'),
     'serial-label': t('Show serial numbers', 'Mostrar números de série'),
     'media-label': t('Screenshots and recordings', 'Capturas e gravações'),
@@ -684,6 +694,7 @@ function renderPanel(next: unknown): void {
   $<HTMLInputElement>('show-serial').checked = state.settings.showSerial;
   $<HTMLInputElement>('always-top').checked = state.settings.alwaysOnTop;
   $<HTMLInputElement>('stay-awake').checked = state.settings.stayAwake;
+  $<HTMLInputElement>('hide-phone-keyboard').checked = state.settings.hidePhoneKeyboard;
   $<HTMLSelectElement>('language').value = state.settings.language;
   document
     .querySelectorAll<HTMLInputElement>('input[name="theme"]')
@@ -1423,7 +1434,7 @@ function mirror(): void {
     if (composing || !editor.value) return;
     const text = editor.value;
     editor.value = '';
-    act(control({ type: 'text', text }));
+    act(control({ type: 'text', text, paste: false }));
   };
   editor.addEventListener('compositionstart', () => {
     composing = true;
@@ -1438,7 +1449,7 @@ function mirror(): void {
   editor.onpaste = (event) => {
     event.preventDefault();
     const text = event.clipboardData?.getData('text/plain');
-    if (text) act(control({ type: 'text', text }));
+    if (text) act(control({ type: 'text', text, paste: true }));
   };
   window.onkeydown = (event) => {
     if (dialog.open || composing || event.isComposing) return;

@@ -76,9 +76,17 @@ export function failureText(error: unknown): string {
 }
 
 /**
- * The keyboard to give back when a session ends. A session that lost the phone mid-way cannot
- * restore it, so MirrorPanel's own keyboard may still be selected when the next one starts;
- * that was never the person's choice, and their first other enabled keyboard stands in.
+ * The phone types each key after the one before is handled, behind any keys still queued, so a
+ * reply can take a few seconds on a busy phone without anything being lost.
+ */
+const TEXT_REPLY_MS = 10000;
+
+/** The keyboard that versions up to 2.0.0-preview.6 put on the phone during a session. */
+const OLD_KEYBOARD = COMPANION + '/.MirrorInput';
+
+/**
+ * The keyboard to give back to a phone left on MirrorPanel's old keyboard: that was never the
+ * person's choice, and their first other enabled keyboard stands in.
  */
 export function keyboardToRestore(current: string, enabled: string[], ours: string): string {
   if (current !== ours) return current;
@@ -94,9 +102,6 @@ export class MirrorSession extends EventEmitter {
   audioConfig?: Buffer;
   audioState = 'off';
   private noticeToken = '';
-  private previousIme?: string;
-  private imeSetup?: Promise<void>;
-  private readonly ime = COMPANION + '/.MirrorInput';
   private textId = 0;
   private pendingText = new Map<
     number,
@@ -293,10 +298,8 @@ export class MirrorSession extends EventEmitter {
       });
       this.checkpoint();
       mark('video-ready');
-      this.imeSetup = this.enableIme();
-      await this.imeSetup;
+      await this.releaseOldKeyboard().catch(() => {});
       this.checkpoint();
-      mark('ime-ready');
       this.state = 'mirroring';
       this.emit('state', this.state);
     } catch (error) {
@@ -313,7 +316,6 @@ export class MirrorSession extends EventEmitter {
             .device(this.serial, ['forward', '--remove', 'tcp:' + this.port], 4000)
             .catch(() => {});
         await this.adb.shell(this.serial, ['rm', '-f', this.remote], 4000).catch(() => {});
-        await this.restoreIme();
       }
     }
   }
@@ -357,7 +359,10 @@ export class MirrorSession extends EventEmitter {
           else
             pending.reject(
               Error(
-                t('Select a text field on the device.', 'Selecione um campo de texto no aparelho.'),
+                t(
+                  'The phone did not take the text. Tap a text field on it and try again.',
+                  'O celular não recebeu o texto. Toque num campo de texto nele e tente de novo.',
+                ),
               ),
             );
         }
@@ -447,7 +452,8 @@ export class MirrorSession extends EventEmitter {
   }
   control(value: unknown): void {
     if ((value as { type?: string })?.type === 'text') {
-      void this.text((value as { text: string }).text).catch((e) => this.emit('log', String(e)));
+      const { text, paste } = value as { text: string; paste?: boolean };
+      void this.text(text, paste === true).catch((e) => this.emit('log', String(e)));
       return;
     }
     if (this.socket && !this.socket.destroyed) {
@@ -496,19 +502,23 @@ export class MirrorSession extends EventEmitter {
     }
     return 'installed';
   }
-  private async enableIme(): Promise<void> {
+  /**
+   * Versions up to 2.0.0-preview.6 switched the phone to their own invisible keyboard while
+   * mirroring. A phone still on it (a session that lost the phone, or an Android restart) gets
+   * its own keyboard back. The phone's keyboard is otherwise never touched.
+   */
+  private async releaseOldKeyboard(): Promise<void> {
     const current = (
       await this.adb.shell(this.serial, ['settings', 'get', 'secure', 'default_input_method'])
     ).trim();
+    if (current !== OLD_KEYBOARD) return;
     const enabled = (await this.adb.shell(this.serial, ['ime', 'list', '-s'])).split(/\s+/);
-    this.previousIme = keyboardToRestore(current, enabled, this.ime);
-    this.checkpoint();
-    this.send({ type: 'ime-restore', previous: this.previousIme });
-    await this.adb.shell(this.serial, ['ime', 'enable', this.ime]);
-    this.checkpoint();
-    await this.adb.shell(this.serial, ['ime', 'set', this.ime]);
+    const keyboard = keyboardToRestore(current, enabled, OLD_KEYBOARD);
+    if (keyboard !== OLD_KEYBOARD) await this.adb.shell(this.serial, ['ime', 'set', keyboard]);
+    await this.adb.shell(this.serial, ['ime', 'disable', OLD_KEYBOARD]).catch(() => {});
   }
-  async text(text: string): Promise<void> {
+  /** Typed on the phone as key presses; a paste goes through the phone's clipboard. */
+  async text(text: string, paste = false): Promise<void> {
     if (!validText(text))
       throw Error(t('Invalid text or larger than 64 KiB', 'Texto inválido ou maior que 64 KiB'));
     if (!text.length) return;
@@ -525,10 +535,10 @@ export class MirrorSession extends EventEmitter {
             ),
           ),
         );
-      }, 3000);
+      }, TEXT_REPLY_MS);
       this.pendingText.set(id, { resolve, reject, timer });
       try {
-        this.send({ type: 'text', id, text });
+        this.send({ type: 'text', id, text, paste });
       } catch (e) {
         clearTimeout(timer);
         this.pendingText.delete(id);
@@ -575,26 +585,6 @@ export class MirrorSession extends EventEmitter {
       });
       throw error;
     }
-  }
-  private async restoreIme(): Promise<void> {
-    if (this.previousIme === undefined) return;
-    const previous = this.previousIme;
-    this.previousIme = undefined;
-    const current = (
-      await this.adb
-        .shell(this.serial, ['settings', 'get', 'secure', 'default_input_method'])
-        .catch(() => '')
-    ).trim();
-    if (current === this.ime && previous && previous !== 'null' && previous !== this.ime)
-      await this.adb.shell(this.serial, ['ime', 'set', previous]).catch(() => {});
-    const after = (
-      await this.adb
-        .shell(this.serial, ['settings', 'get', 'secure', 'default_input_method'])
-        .catch(() => '')
-    ).trim();
-    // Nobody turns this keyboard on by choice; left enabled it only clutters the phone's list.
-    if (after !== this.ime)
-      await this.adb.shell(this.serial, ['ime', 'disable', this.ime]).catch(() => {});
   }
   startRecording(path: string): void {
     if (this.recording)
@@ -662,8 +652,6 @@ export class MirrorSession extends EventEmitter {
         pending.reject(Error(t('Session ended', 'Sessão encerrada')));
       }
       this.pendingText.clear();
-      await this.imeSetup?.catch(() => {});
-      await this.restoreIme();
       this.noticeToken = '';
       try {
         this.reader.end();

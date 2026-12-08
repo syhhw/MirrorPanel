@@ -70,3 +70,40 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MirrorPanel.exe"; Tasks: desk
 ; No skipifsilent: a silent update should reopen the app. Tests pass NoLaunch.
 Filename: "{app}\MirrorPanel.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall
 #endif
+
+[Code]
+// The ADB server the app starts keeps running after the app closes and locks adb.exe, so an
+// update failed with "DeleteFile falhou; código 5". Only the adb.exe inside this install folder
+// is stopped; another program's ADB is left alone.
+// The in-app updater starts this setup and then quits: while it is still closing it can start
+// adb again, so the app gets up to 10 s to close on its own before it is closed, and only then
+// is adb stopped.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  App, Adb, Script: String;
+begin
+  // Single quotes doubled: a folder such as D'Ávila stays one PowerShell string.
+  App := ExpandConstant('{app}\MirrorPanel.exe');
+  StringChangeEx(App, '''', '''''', True);
+  Adb := ExpandConstant('{app}\resources\resources\adb\adb.exe');
+  StringChangeEx(Adb, '''', '''''', True);
+  // Only processes started from this folder are stopped: another SDK's ADB server keeps running.
+  // adb is stopped again until it stays gone, since a closing app could start it once more.
+  Script :=
+    '$app = ''' + App + '''; $adb = ''' + Adb + '''; ' +
+    'function Mine($name, $path) { Get-Process $name -ErrorAction SilentlyContinue | ' +
+    'Where-Object { $_.Path -eq $path } }; ' +
+    'for ($i = 0; $i -lt 40 -and (Mine MirrorPanel $app); $i++) { Start-Sleep -Milliseconds 250 }; ' +
+    'for ($i = 0; $i -lt 20 -and (Mine MirrorPanel $app); $i++) { ' +
+    'Mine MirrorPanel $app | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 250 }; ' +
+    'for ($i = 0; $i -lt 20; $i++) { $left = Mine adb $adb; if (-not $left) { break }; ' +
+    '$left | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 250 }; ' +
+    'if ((Mine MirrorPanel $app) -or (Mine adb $adb)) { exit 1 }; exit 0';
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Script + '"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    Result := 'Não foi possível fechar o MirrorPanel ou o ADB dele. Feche o MirrorPanel e tente de novo.'
+  else
+    Result := '';
+end;

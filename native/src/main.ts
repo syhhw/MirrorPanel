@@ -50,6 +50,8 @@ const THEMES: Theme[] = ['system', 'light', 'dark'];
 type Settings = {
   alwaysOnTop: boolean;
   stayAwake: boolean;
+  /** The phone acts as if a keyboard were plugged in, so its own on-screen keyboard stays hidden. */
+  hidePhoneKeyboard: boolean;
   showSerial: boolean;
   language: 'pt' | 'en';
   theme: Theme;
@@ -170,11 +172,22 @@ const DOWNLOADS = updateTest
   : 'https://github.com/syhhw/MirrorPanel/releases/download/';
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Applies the phone keyboard preference to a running mirror; a session not mirroring yet gets it at start. */
+function phoneKeyboard(entry: Entry): void {
+  if (entry.session.state !== 'mirroring') return;
+  try {
+    entry.session.control({ type: 'phone-keyboard', hide: settings.hidePhoneKeyboard });
+  } catch (e) {
+    log(String(e), 'warn');
+  }
+}
+
 function loadSettings(): void {
   settingsFile = join(app.getPath('userData'), 'settings.json');
   const defaults: Settings = {
     alwaysOnTop: false,
     stayAwake: true,
+    hidePhoneKeyboard: true,
     showSerial: false,
     language: 'pt',
     theme: 'system',
@@ -189,6 +202,7 @@ function loadSettings(): void {
       ...defaults,
       alwaysOnTop: saved.alwaysOnTop === true,
       stayAwake: saved.stayAwake !== false,
+      hidePhoneKeyboard: saved.hidePhoneKeyboard !== false,
       showSerial: saved.showSerial === true,
       language: saved.language === 'en' ? 'en' : 'pt',
       theme: THEMES.includes(saved.theme as Theme) ? (saved.theme as Theme) : 'system',
@@ -272,6 +286,7 @@ function snapshot(): unknown {
     settings: {
       alwaysOnTop: settings.alwaysOnTop,
       stayAwake: settings.stayAwake,
+      hidePhoneKeyboard: settings.hidePhoneKeyboard,
       showSerial: settings.showSerial,
       language: settings.language,
       theme: settings.theme,
@@ -856,6 +871,7 @@ async function startSession(serial: string, attempt = 0, existing?: Entry): Prom
     }
     await session.start();
     if (entry.requestedStop) return;
+    phoneKeyboard(entry);
     if (!window.isDestroyed()) sendMirror(entry, 'session-status', '');
     awaitingDevice.delete(serial);
     diagnose('session-ready', { id: entry.id, windowId: window.id });
@@ -1087,6 +1103,13 @@ function handlers(): void {
       nativeTheme.themeSource = settings.theme;
     }
     if (typeof value.showSerial === 'boolean') settings.showSerial = value.showSerial;
+    if (
+      typeof value.hidePhoneKeyboard === 'boolean' &&
+      value.hidePhoneKeyboard !== settings.hidePhoneKeyboard
+    ) {
+      settings.hidePhoneKeyboard = value.hidePhoneKeyboard;
+      for (const entry of sessions.values()) phoneKeyboard(entry);
+    }
     saveSettings();
     for (const window of mirrorWindows.values()) {
       if (window.isDestroyed()) continue;
@@ -1098,7 +1121,11 @@ function handlers(): void {
   ipcMain.handle('control', (event, value) => {
     const control = validateControl(value),
       session = owner(event).session;
-    return control.type === 'text' ? session.text(control.text) : session.control(control);
+    // A preference of the whole app, set from Preferences only.
+    if (control.type === 'phone-keyboard') throw Error(t('Invalid control', 'Controle inválido'));
+    return control.type === 'text'
+      ? session.text(control.text, control.paste)
+      : session.control(control);
   });
   ipcMain.handle('audio', (event, enabled) => {
     if (typeof enabled !== 'boolean')
@@ -1160,7 +1187,7 @@ function handlers(): void {
     return path;
   });
   ipcMain.handle('paste', async (event) => {
-    return owner(event).session.text(await clipboard.readText());
+    return owner(event).session.text(await clipboard.readText(), true);
   });
   ipcMain.handle('open-media', (event) => {
     assertPanel(event);

@@ -46,18 +46,15 @@ export function icon(name: string): string {
 
 /**
  * The MirrorPanel mark at title-bar size: the optical-size drawing from
- * design/logo/mirrorpanel-mark-small.svg, with ids prefixed per page.
+ * design/logo/mirrorpanel-mark-small.svg.
  */
 export function logoMark(): string {
   return `<svg class="logo-mark" viewBox="0 0 256 256" aria-hidden="true">
-    <defs>
-      <linearGradient id="mp-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F4452"/><stop offset="1" stop-color="#0B181E"/></linearGradient>
-      <linearGradient id="mp-real" x1="0" y1="44" x2="0" y2="212" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7CEBEC"/><stop offset="1" stop-color="#22A9B4"/></linearGradient>
-      <clipPath id="mp-left"><rect width="128" height="256"/></clipPath>
-      <clipPath id="mp-right"><rect x="128" width="128" height="256"/></clipPath>
-    </defs>
-    <rect width="256" height="256" rx="60" fill="url(#mp-tile)"/>
-    <path clip-path="url(#mp-left)" d="M38 212V46h50l40 62 40-62h50v166h-46v-86l-30 46h-28l-30-46v86Z" fill="url(#mp-real)" stroke="url(#mp-real)" stroke-width="12" stroke-linejoin="round"/>
-    <path clip-path="url(#mp-right)" d="M38 212V46h50l40 62 40-62h50v166h-46v-86l-30 46h-28l-30-46v86Z" fill="#DDF8F9" fill-opacity=".8" stroke="#DDF8F9" stroke-opacity=".8" stroke-width="12" stroke-linejoin="round"/>
+    <rect width="256" height="256" rx="48" fill="#1A73E8"/>
+    <path d="M48 0h160a48 48 0 0 1 48 48v80H0V48A48 48 0 0 1 48 0z" fill="#5B9BEF"/>
+    <rect x="68" y="30" width="120" height="196" rx="26" fill="#FFFFFF"/>
+    <rect x="86" y="54" width="84" height="148" rx="8" fill="#0F3C7A"/>
+    <rect x="86" y="128" width="84" height="74" rx="8" fill="#1A73E8"/>
+    <rect x="86" y="128" width="84" height="12" fill="#1A73E8"/>
   </svg>`;
 }

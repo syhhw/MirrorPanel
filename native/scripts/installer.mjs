@@ -6,7 +6,8 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileVersion, version } from './version.mjs';
 
-const stage = 'build/installer';
+// STAGE picks another staging folder when build/installer is held open (antivirus, Explorer).
+const stage = process.env.STAGE?.trim() || 'build/installer';
 
 function iscc() {
   const candidates = [

@@ -116,7 +116,8 @@ export interface TouchPoint {
 export type Control =
   | { type: 'touch'; action: number; id?: number; pointers?: TouchPoint[]; x?: number; y?: number }
   | { type: 'key'; code: number }
-  | { type: 'text'; text: string }
+  | { type: 'text'; text: string; paste: boolean }
+  | { type: 'phone-keyboard'; hide: boolean }
   | { type: 'sync' | 'stop' };
 export function validText(text: unknown): text is string {
   return (
@@ -129,9 +130,12 @@ export function validateControl(value: unknown): Control {
   if (!value || typeof value !== 'object') throw Error(t('Invalid control', 'Controle inválido'));
   const v = value as Record<string, unknown>;
   if (v.type === 'sync' || v.type === 'stop') return { type: v.type };
+  if (v.type === 'phone-keyboard' && typeof v.hide === 'boolean')
+    return { type: 'phone-keyboard', hide: v.hide };
   if (v.type === 'key' && Number.isInteger(v.code) && Number(v.code) >= 0 && Number(v.code) <= 400)
     return { type: 'key', code: Number(v.code) };
-  if (v.type === 'text' && validText(v.text)) return { type: 'text', text: v.text };
+  if (v.type === 'text' && validText(v.text))
+    return { type: 'text', text: v.text, paste: v.paste === true };
   const coordinate = (n: unknown): n is number =>
     typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
   if (v.type === 'touch' && [0, 1, 2, 3].includes(Number(v.action)) && Number.isInteger(v.action)) {

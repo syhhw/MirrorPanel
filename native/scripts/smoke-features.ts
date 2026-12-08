@@ -13,6 +13,7 @@ const session = new MirrorSession(
   adb,
   join(root, 'resources'),
 );
+const OLD_KEYBOARD = 'com.mirrorpanel.companion/.MirrorInput';
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const audio: Packet[] = [],
   states: unknown[] = [];
@@ -67,6 +68,13 @@ async function main(): Promise<void> {
   ).trim();
   const before = await forwards();
   await session.start();
+  // A phone left on the old MirrorPanel keyboard gets its own back; any other is never touched.
+  const expected = previous === OLD_KEYBOARD ? undefined : previous;
+  const keyboard = async () =>
+    (await adb.shell(serial, ['settings', 'get', 'secure', 'default_input_method'])).trim();
+  const during = await keyboard();
+  if (expected) assert.equal(during, expected, 'Mirroring switched the phone keyboard');
+  else assert.notEqual(during, OLD_KEYBOARD, 'The old MirrorPanel keyboard is still selected');
   await adb.shell(serial, ['am', 'force-stop', 'com.mirrorpanel.fixture']);
   await adb.shell(serial, [
     'am',
@@ -131,25 +139,8 @@ async function main(): Promise<void> {
   const afterStop = audio.length;
   await delay(400);
   assert.equal(audio.length, afterStop, 'Audio continued after Stop');
-  // Leaving an editor must reject text, not queue it for the next app.
-  await adb.shell(serial, ['am', 'force-stop', 'com.mirrorpanel.fixture']);
-  await adb.shell(serial, [
-    'am',
-    'start',
-    '-W',
-    '-n',
-    'com.mirrorpanel.fixture/.MainActivity',
-    '--ez',
-    'readonly',
-    'true',
-  ]);
-  await delay(600);
-  await assert.rejects(session.text('MUST_NOT_APPEAR'), /campo de texto/);
   await session.stop();
-  const current = (
-    await adb.shell(serial, ['settings', 'get', 'secure', 'default_input_method'])
-  ).trim();
-  assert.equal(current, previous, 'IME was not restored');
+  assert.equal(await keyboard(), during, 'The session changed the phone keyboard');
   assert.equal(await forwards(), before, 'Session leaked ADB forwards');
   const result = {
     ok: true,
@@ -160,7 +151,7 @@ async function main(): Promise<void> {
     touchEvents: events,
     audioPackets: audio.length,
     audioStopped: true,
-    imeRestored: true,
+    keyboardUntouched: true,
     recording,
     states,
   };

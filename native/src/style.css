@@ -1,10 +1,10 @@
-/*
+﻿/*
  * MirrorPanel interface.
  *
  * The phone is the subject: the panel draws each connected phone with its real screen
  * shape, and clicking it mirrors. Everything else is quiet Windows chrome: the system
  * typeface in its optical sizes, faintly cool neutrals, hairlines instead of boxes.
- * Colour carries state only: aqua while a phone is live, coral while it records.
+ * Colour carries state only: blue while a phone is live, coral while it records.
  *
  * Order: tokens, base, controls, dialog and toast, window chrome, panel, mirror window,
  * motion.
@@ -34,15 +34,15 @@
   --phone-edge-hover: #1b1f20;
   --phone-screen: #e2e6e6;
 
-  --live: #0d7680;
-  --live-screen: #c9e8ea;
+  --live: #1a73e8;
+  --live-screen: #d6e6fc;
   --rec: #b5412d;
   --rec-soft: #f5ddd7;
   --warn: #8a5b00;
 
-  --button: #1b1f20;
-  --on-button: #f3f4f4;
-  --focus: #0d7680;
+  --button: #1a73e8;
+  --on-button: #ffffff;
+  --focus: #1a73e8;
   --toast-bg: #1b1f20;
   --toast-text: #f3f4f4;
   --backdrop: rgb(14 17 18 / 0.3);
@@ -75,15 +75,15 @@
     --phone-edge-hover: #e6e9e9;
     --phone-screen: #2a2e2f;
 
-    --live: #62c3cb;
-    --live-screen: #16373a;
+    --live: #6aa9ff;
+    --live-screen: #16294a;
     --rec: #f08b74;
     --rec-soft: #3e2520;
     --warn: #ddb055;
 
-    --button: #e6e9e9;
-    --on-button: #1b1e1f;
-    --focus: #62c3cb;
+    --button: #3b8ef3;
+    --on-button: #ffffff;
+    --focus: #6aa9ff;
     --toast-bg: #e6e9e9;
     --toast-text: #1b1e1f;
     --backdrop: rgb(0 0 0 / 0.45);

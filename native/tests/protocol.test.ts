@@ -60,8 +60,14 @@ test('control validates coordinates, commands, numbers and bounded text', () => 
     { type: 'touch', action: 1, x: 2, y: 0 },
     { type: 'text', text: 'x'.repeat(65537) },
     { type: 'key', code: -1 },
+    { type: 'phone-keyboard', hide: 'yes' },
   ])
     assert.throws(() => validateControl(invalid));
+  assert.deepEqual(validateControl({ type: 'phone-keyboard', hide: true, extra: 1 }), {
+    type: 'phone-keyboard',
+    hide: true,
+  });
+  assert.equal(validateControl({ type: 'text', text: 'a', paste: 'yes' }).type, 'text');
   const b = controlPacket({ type: 'touch', action: 0, x: 0.5, y: 0.25 });
   assert.equal(b.readUInt32BE(), b.length - 4);
   assert.equal(JSON.parse(b.subarray(4).toString()).x, 0.5);

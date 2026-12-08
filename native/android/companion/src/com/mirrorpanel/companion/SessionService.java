@@ -224,18 +224,7 @@ public final class SessionService extends Service {
         if (!running) return;
         try {
             String type = command.getString("type");
-            if (type.equals("text")) {
-                String text = command.getString("text");
-                boolean ok = text.getBytes(StandardCharsets.UTF_8).length <= 65536 && MirrorInput.commit(text);
-                send(
-                    new JSONObject()
-                        .put("kind", "text")
-                        .put("id", command.getInt("id"))
-                        .put("ok", ok)
-                        .put("message", ok ? "" : "Select a text field on the device.")
-                );
-            } else if (type.equals("ime-restore")) MirrorInput.previous = command.getString("previous");
-            else if (type.equals("audio-stop")) stopAudio();
+            if (type.equals("audio-stop")) stopAudio();
         } catch (Exception error) {
             android.util.Log.w("MirrorPanel", "Command failed: " + error.getClass().getSimpleName());
         }
@@ -326,7 +315,6 @@ public final class SessionService extends Service {
         try {
             if (connection != null) connection.close();
         } catch (IOException ignored) {}
-        MirrorInput.restore();
         token = null;
         output = null;
         replies.shutdownNow();

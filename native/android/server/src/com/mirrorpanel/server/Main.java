@@ -10,7 +10,6 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputEvent;
-import android.view.KeyEvent;
 import android.view.Surface;
 import com.mirrorpanel.protocol.Handshake;
 import com.mirrorpanel.protocol.Wire;
@@ -20,6 +19,8 @@ import java.net.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import org.json.JSONObject;
 
 /** Original MirrorPanel protocol. Runs only under an authorized ADB shell. */
@@ -36,6 +37,26 @@ public final class Main {
     private Method inject;
     private int sourceWidth, sourceHeight, rotation;
     private TouchController touches;
+    private TextInput text;
+    private volatile HardKeyboard hardKeyboard;
+    /**
+     * Keys and text wait until the phone handles each key, which can take seconds on a busy app:
+     * they run in order on their own thread so touches never queue behind them.
+     */
+    private final ThreadPoolExecutor keyboard = new ThreadPoolExecutor(
+        1,
+        1,
+        0,
+        java.util.concurrent.TimeUnit.MILLISECONDS,
+        new java.util.concurrent.ArrayBlockingQueue<>(512),
+        task -> {
+            Thread thread = new Thread(task, "keyboard");
+            thread.setDaemon(true);
+            return thread;
+        }
+    );
+    private final java.util.concurrent.atomic.AtomicInteger queuedKeys =
+        new java.util.concurrent.atomic.AtomicInteger();
     private volatile DataOutputStream companionOut;
 
     public static void main(String[] args) {
@@ -76,6 +97,7 @@ public final class Main {
         inputs = inputClass.getMethod("getInstance").invoke(null);
         inject = inputClass.getMethod("injectInputEvent", InputEvent.class, int.class);
         touches = new TouchController(event -> inject.invoke(inputs, event, 0));
+        text = new TextInput((event, mode) -> (Boolean) inject.invoke(inputs, event, mode));
 
         try (
             LocalServerSocket listener = new LocalServerSocket(args[0]);
@@ -316,13 +338,22 @@ public final class Main {
                 String type = message.getString("type");
                 if (type.equals("stop")) break;
                 try {
-                    if (type.equals("touch")) touches.accept(message, sourceWidth, sourceHeight);
-                    else if (type.equals("key")) key(message.getInt("code"));
-                    else if (type.equals("text") || type.equals("ime-restore") || type.equals("audio-stop")) {
-                        if (
-                            type.equals("text") &&
-                            message.getString("text").getBytes(StandardCharsets.UTF_8).length > 65536
-                        ) throw new IllegalArgumentException("Text too long");
+                    if (type.equals("touch")) {
+                        // A click right after typing must not move the focus before the last
+                        // queued letters land: while keys wait, touches wait behind them.
+                        if (queuedKeys.get() == 0) touches.accept(message, sourceWidth, sourceHeight);
+                        else onKeyboard("TOUCH_ERROR", () -> touches.accept(message, sourceWidth, sourceHeight));
+                    } else if (type.equals("key")) {
+                        int code = message.getInt("code");
+                        onKeyboard("KEY_ERROR", () -> text.key(code));
+                    } else if (type.equals("text")) {
+                        try {
+                            onKeyboard("TEXT_ERROR", () -> typeText(message));
+                        } catch (RejectedExecutionException e) {
+                            replyText(message, false);
+                        }
+                    } else if (type.equals("phone-keyboard")) phoneKeyboard(message.getBoolean("hide"));
+                    else if (type.equals("audio-stop")) {
                         Wire.write(companionOut, 7, 0, 0, message.toString().getBytes(StandardCharsets.UTF_8));
                     } else if (type.equals("sync")) {
                         MediaCodec current = encoder;
@@ -343,15 +374,76 @@ public final class Main {
         }
     }
 
-    private void key(int code) throws Exception {
-        if (code < 0 || code > 400) throw new IllegalArgumentException("Invalid keycode");
-        long now = SystemClock.uptimeMillis();
-        inject.invoke(inputs, new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0), 0);
-        inject.invoke(inputs, new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0), 0);
+    /** The desktop's "type only with the PC keyboard" preference, on at start and when it changes. */
+    private synchronized void phoneKeyboard(boolean hide) {
+        if (hide && hardKeyboard == null && running) hardKeyboard = HardKeyboard.plug();
+        else if (!hide && hardKeyboard != null) {
+            hardKeyboard.close();
+            hardKeyboard = null;
+        }
+    }
+
+    private interface Task {
+        void run() throws Exception;
+    }
+
+    private void onKeyboard(String error, Task task) {
+        queuedKeys.incrementAndGet();
+        try {
+            keyboard.execute(() -> {
+                try {
+                    task.run();
+                } catch (Exception e) {
+                    System.err.println(error + " " + e.getClass().getSimpleName());
+                } finally {
+                    queuedKeys.decrementAndGet();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            queuedKeys.decrementAndGet();
+            throw e;
+        }
+    }
+
+    /** Types on the phone's focused window and answers the desktop, which waits for the reply. */
+    private void typeText(JSONObject message) {
+        boolean ok = true;
+        try {
+            String value = message.getString("text");
+            if (value.getBytes(StandardCharsets.UTF_8).length > 65536) throw new IllegalArgumentException(
+                "Text too long"
+            );
+            text.type(value, message.optBoolean("paste"));
+        } catch (Exception e) {
+            ok = false;
+            System.err.println("TEXT_ERROR " + e.getClass().getSimpleName());
+        }
+        replyText(message, ok);
+    }
+
+    private void replyText(JSONObject message, boolean ok) {
+        DataOutputStream out = streamOut;
+        if (out != null) try {
+            Wire.write(
+                out,
+                5,
+                0,
+                0,
+                new JSONObject()
+                    .put("kind", "text")
+                    .put("id", message.getInt("id"))
+                    .put("ok", ok)
+                    .toString()
+                    .getBytes(StandardCharsets.UTF_8)
+            );
+        } catch (Exception ignored) {}
     }
 
     private void stop() {
         running = false;
+        keyboard.shutdownNow();
+        HardKeyboard plugged = hardKeyboard;
+        if (plugged != null) plugged.close(); // not synchronized: stop must never wait
         if (touches != null) try {
             touches.cancel();
         } catch (Exception ignored) {}

@@ -12,8 +12,11 @@ files of that folder together.
 1. Android **10 or later**, USB debugging enabled and the computer authorized.
 2. Click the phone drawn in the panel. The app installs its Companion and shows
    an indicator on the phone.
-3. Click a text field to type or paste. Accents, languages, composition
-   and emoji sequences are sent through the MirrorPanel IME, without normalization.
+3. Click a text field to type or paste. The PC's keys reach the phone like a USB keyboard's,
+   accents included, and the phone keeps its own keyboard. By default the phone acts as if a
+   keyboard were plugged in, so its on-screen keyboard stays hidden; turn off "Type only with
+   the PC keyboard" in Preferences to see it, as in Vysor. Emoji, other scripts and pastes go
+   through the phone's clipboard, without normalization.
 4. **Alt+click** pins one finger. Drag with the mouse to use the second; another
    Alt+click releases the anchor. Esc cancels contacts. A touch screen on the PC can
    send up to ten simultaneous contacts.

@@ -14,10 +14,6 @@
          held by the ADB shell, so other apps on the phone cannot start sessions or audio consent. -->
     <activity android:name=".ConnectActivity" android:exported="true" android:permission="android.permission.INJECT_EVENTS" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:noHistory="true" />
     <activity android:name=".AudioConsentActivity" android:exported="true" android:permission="android.permission.INJECT_EVENTS" android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
-    <service android:name=".MirrorInput" android:label="MirrorPanel" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
-      <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
-      <meta-data android:name="android.view.im" android:resource="@xml/input_method" />
-    </service>
     <service android:name=".SessionService" android:exported="false" android:foregroundServiceType="specialUse|mediaProjection">
       <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Visible connection indicator for an authorized USB screen mirroring session" />
     </service>
