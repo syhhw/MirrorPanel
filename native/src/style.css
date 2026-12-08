@@ -81,7 +81,8 @@
     --rec-soft: #3e2520;
     --warn: #ddb055;
 
-    --button: #3b8ef3;
+    /* White text needs 4.5:1 on the button; #3b8ef3 gave 3.3:1. */
+    --button: #1a73e8;
     --on-button: #ffffff;
     --focus: #6aa9ff;
     --toast-bg: #e6e9e9;

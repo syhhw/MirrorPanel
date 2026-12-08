@@ -71,7 +71,23 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MirrorPanel.exe"; Tasks: desk
 Filename: "{app}\MirrorPanel.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall
 #endif
 
+[CustomMessages]
+english.CloseFailed=MirrorPanel or its ADB could not be closed. Close MirrorPanel and try again.
+brazilianportuguese.CloseFailed=Não foi possível fechar o MirrorPanel ou o ADB dele. Feche o MirrorPanel e tente de novo.
+
 [Code]
+// PowerShell also ends a single-quoted string at a curly quote, so those are doubled as well:
+// the per-user install folder holds the Windows user name, which may be D’Ávila.
+function QuotedForPowerShell(Text: String): String;
+begin
+  Result := Text;
+  StringChangeEx(Result, '''', '''''', True);
+  StringChangeEx(Result, #$2018, #$2018#$2018, True);
+  StringChangeEx(Result, #$2019, #$2019#$2019, True);
+  StringChangeEx(Result, #$201A, #$201A#$201A, True);
+  StringChangeEx(Result, #$201B, #$201B#$201B, True);
+end;
+
 // The ADB server the app starts keeps running after the app closes and locks adb.exe, so an
 // update failed with "DeleteFile falhou; código 5". Only the adb.exe inside this install folder
 // is stopped; another program's ADB is left alone.
@@ -83,11 +99,9 @@ var
   Code: Integer;
   App, Adb, Script: String;
 begin
-  // Single quotes doubled: a folder such as D'Ávila stays one PowerShell string.
-  App := ExpandConstant('{app}\MirrorPanel.exe');
-  StringChangeEx(App, '''', '''''', True);
-  Adb := ExpandConstant('{app}\resources\resources\adb\adb.exe');
-  StringChangeEx(Adb, '''', '''''', True);
+  // Quotes doubled: a folder such as D'Ávila stays one PowerShell string.
+  App := QuotedForPowerShell(ExpandConstant('{app}\MirrorPanel.exe'));
+  Adb := QuotedForPowerShell(ExpandConstant('{app}\resources\resources\adb\adb.exe'));
   // Only processes started from this folder are stopped: another SDK's ADB server keeps running.
   // adb is stopped again until it stays gone, since a closing app could start it once more.
   Script :=
@@ -103,7 +117,7 @@ begin
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' + Script + '"',
     '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    Result := 'Não foi possível fechar o MirrorPanel ou o ADB dele. Feche o MirrorPanel e tente de novo.'
+    Result := CustomMessage('CloseFailed')
   else
     Result := '';
 end;
