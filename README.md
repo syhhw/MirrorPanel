@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![Download MirrorPanel](https://img.shields.io/badge/Download-MirrorPanel--Setup.exe-2ea043?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/syhhw/MirrorPanel/releases/download/v2.0.0-preview.6/MirrorPanel-Setup-2.0.0-preview.6.exe)
+[![Download MirrorPanel](https://img.shields.io/badge/Download-MirrorPanel--Setup.exe-2ea043?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/syhhw/MirrorPanel/releases/download/v2.0.0-preview.10/MirrorPanel-Setup-2.0.0-preview.10.exe)
 [![Version](https://img.shields.io/github/v/release/syhhw/MirrorPanel?include_prereleases&label=version&color=1f6feb)](https://github.com/syhhw/MirrorPanel/releases)
 [![Tests](https://github.com/syhhw/MirrorPanel/actions/workflows/native-tests.yml/badge.svg)](https://github.com/syhhw/MirrorPanel/actions/workflows/native-tests.yml)
 
@@ -21,19 +21,19 @@ MirrorPanel has its own engine: Electron and WebCodecs on the PC, a small Java
 server and the MirrorPanel Companion app on the phone. The official ADB is
 included, so there is nothing else to install.
 
-> This is a preview (2.0.0-preview.6). [MirrorPanel 1.3.1](https://github.com/syhhw/MirrorPanel/releases/tag/v1.3.1)
+> This is a preview (2.0.0-preview.10). [MirrorPanel 1.3.1](https://github.com/syhhw/MirrorPanel/releases/tag/v1.3.1)
 > is still the latest stable release.
 
 ## Install
 
-1. Download `MirrorPanel-Setup-2.0.0-preview.6.exe` from
+1. Download `MirrorPanel-Setup-2.0.0-preview.10.exe` from
    [Releases](https://github.com/syhhw/MirrorPanel/releases) and run it. It installs
    for the current user and does not need administrator rights.
 2. The installer is not code-signed yet. If Windows SmartScreen stops it, choose
    **More info**, then **Run anyway**.
 
 If MirrorPanel 1.x is installed, the setup replaces it in the same folder and keeps
-its nicknames, language and window options. To go back, uninstall it and install 1.3.1.
+its nicknames, language, always-on-top and keep-screen-on settings. To go back, uninstall it and install 1.3.1.
 
 ## Use
 
@@ -60,7 +60,9 @@ To connect without a cable, use **Connect over the network** in the panel.
 
 - H.264 video decoded on the PC, one window per phone, several phones at once
 - Media audio in stereo, with volume control on the computer
-- Typing in any language, including accents, composition and emoji
+- Typing in any language, including accents, composition and emoji, without
+  switching the phone's keyboard; a preference hides the on-screen keyboard while
+  you type from the PC, or keeps it showing
 - Multi-touch with Alt + click, scroll and Android navigation buttons
 - PNG screenshots with a preview, MP4 recording with sound, saved to
   `Videos\MirrorPanel Media`
