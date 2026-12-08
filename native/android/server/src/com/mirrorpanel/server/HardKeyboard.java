@@ -7,12 +7,21 @@ import java.io.FileDescriptor;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * While the PC mirrors the phone, the phone sees a keyboard plugged in, as with a USB keyboard:
- * Android then hides the on-screen keyboard (unless the person turned on "show on-screen keyboard"
- * for physical keyboards) and the PC keyboard is the only one. The device only announces itself;
- * the typed keys are injected as before. Closing it, or the server dying, unplugs it.
+ * the on-screen keyboard then hides itself and the PC keyboard is the only one. The device only
+ * announces itself; the typed keys are injected as before. Closing it, or the server dying, unplugs
+ * it.
+ *
+ * <p>Gboard does the hiding, not Android (the Moto G84 on Android 15 keeps its configuration at
+ * "no keys" even for a USB-bus device), and Gboard keeps a list, by device name, of keyboards for
+ * which the person chose "show the on-screen keyboard" from its floating button. A name on that list
+ * shows the on-screen keyboard forever, whatever MirrorPanel's preference says, so each plug gets a
+ * new name: that choice then lasts one session. Android's descriptor stays the same across names
+ * (the fixed uniq, and a product id: with vendor and product both 0 the name goes into it), so the
+ * "keyboard configured" notification and the layout chosen in Android's settings come only once.
  */
 final class HardKeyboard implements AutoCloseable {
 
@@ -176,13 +185,18 @@ final class HardKeyboard implements AutoCloseable {
     private static byte[] create() {
         ByteBuffer event = ByteBuffer.allocate(280 + DESCRIPTOR.length).order(ByteOrder.nativeOrder());
         event.putInt(UHID_CREATE2);
-        event.put(padded("MirrorPanel keyboard", 128));
+        event.put(
+            padded(
+                "MirrorPanel keyboard " + Integer.toHexString(ThreadLocalRandom.current().nextInt(0x100000, 0x1000000)),
+                128
+            )
+        );
         event.put(new byte[64]); // phys
-        event.put(new byte[64]); // uniq
+        event.put(padded("mirrorpanel-pc-keyboard", 64)); // uniq
         event.putShort((short) DESCRIPTOR.length);
         event.putShort(BUS_VIRTUAL);
         event.putInt(0); // vendor
-        event.putInt(0); // product
+        event.putInt(1); // product: not 0, so Android leaves the name out of the descriptor
         event.putInt(0); // version
         event.putInt(0); // country
         event.put(DESCRIPTOR);

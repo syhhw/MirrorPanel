@@ -25,6 +25,8 @@ touches:
 - No pause after Backspace: Gboard reports it handled before applying it, so the next letter could be deleted instead ("olámundo" -> "olá undo"). The next letter waits 60 ms after an editing key; repeated Backspace does not wait.
 
 ## Watch out
+- Gboard does the hiding, not Android: on the Moto G84 (Android 15) `am get-config` stays `nokeys` with the UHID keyboard plugged, even on BUS_USB. Gboard's floating button can turn on "show the on-screen keyboard" for a keyboard, and Gboard saves that by device name (`show_vk_devices_names` in `dumpsys activity service com.google.android.inputmethod.latin/...`); after that the preference did nothing ("não funciona"). Each plug now gets a new name, "MirrorPanel keyboard <hex>". A fixed uniq and product=1 keep Android's descriptor stable, since with vendor and product both 0 EventHub puts the name into it, and a new descriptor shows "Dispositivo ... configurado" on every plug.
+- IMEs that go by Android's configuration rather than their own detection (maybe Samsung Keyboard) will not hide while the configuration says `nokeys`. Untested.
 - Plugging or unplugging the UHID keyboard is a keyboard configuration change: apps without configChanges keyboard|keyboardHidden are recreated (the test fixture clears its field in onCreate). Gboard still shows a small floating button with a physical keyboard.
 - UHID GET_REPORT/SET_REPORT must be answered or the asker waits 5 s; the reader polls every 200 ms so close() never races a blocked read.
 - Verified only on Moto G84, Android 15, Gboard: exact text over many burst-speed runs with accents, ç, symbols, CJK, emoji, Enter, Backspace, arrows and multi-line paste. Other keyboards (Samsung, SwiftKey) and Chrome/WebView fields are untested.

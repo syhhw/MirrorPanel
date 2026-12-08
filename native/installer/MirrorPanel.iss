@@ -39,6 +39,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+; Tells Explorer to redraw icons once the install ends (SHCNE_ASSOCCHANGED); no association is made.
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -65,8 +67,11 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\MirrorPanel.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MirrorPanel.exe"; Tasks: desktopicon
 
-#ifndef NoLaunch
 [Run]
+; An update keeps the shortcuts' path, so Explorer kept drawing them with the old logo from its
+; icon cache. This asks Windows to refresh that cache; ChangesAssociations above asks Explorer to repaint.
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden skipifdoesntexist
+#ifndef NoLaunch
 ; No skipifsilent: a silent update should reopen the app. Tests pass NoLaunch.
 Filename: "{app}\MirrorPanel.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall
 #endif
